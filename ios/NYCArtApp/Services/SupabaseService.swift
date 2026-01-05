@@ -9,16 +9,24 @@ actor SupabaseService {
 
     private init() {
         // These should be loaded from environment/config in production
-        self.baseURL = URL(string: ProcessInfo.processInfo.environment["SUPABASE_URL"] ?? "https://your-project.supabase.co")!
+        let defaultURL = "https://your-project.supabase.co"
+        let urlString = ProcessInfo.processInfo.environment["SUPABASE_URL"] ?? defaultURL
+        self.baseURL = URL(string: urlString) ?? URL(string: defaultURL)!
         self.apiKey = ProcessInfo.processInfo.environment["SUPABASE_ANON_KEY"] ?? ""
         self.session = URLSession.shared
     }
 
     private func makeRequest(endpoint: String, query: [String: String] = [:]) async throws -> Data {
-        var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1").appendingPathComponent(endpoint), resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1").appendingPathComponent(endpoint), resolvingAgainstBaseURL: false) else {
+            throw SupabaseError.invalidURL
+        }
         components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
 
-        var request = URLRequest(url: components.url!)
+        guard let url = components.url else {
+            throw SupabaseError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
         request.setValue(apiKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -27,7 +35,8 @@ actor SupabaseService {
 
         guard let httpResponse = response as? HTTPURLResponse,
               (200...299).contains(httpResponse.statusCode) else {
-            throw SupabaseError.requestFailed
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            throw SupabaseError.requestFailed(statusCode: statusCode)
         }
 
         return data
@@ -70,9 +79,12 @@ actor SupabaseService {
         radiusMeters: Int = 5000,
         limit: Int = 50
     ) async throws -> [ArtEvent] {
-        var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/rpc/get_events_near_location"), resolvingAgainstBaseURL: false)!
+        guard let components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/rpc/get_events_near_location"), resolvingAgainstBaseURL: false),
+              let url = components.url else {
+            throw SupabaseError.invalidURL
+        }
 
-        var request = URLRequest(url: components.url!)
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(apiKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -99,7 +111,19 @@ actor SupabaseService {
     }
 }
 
-enum SupabaseError: Error {
-    case requestFailed
-    case decodingFailed
+enum SupabaseError: LocalizedError {
+    case requestFailed(statusCode: Int)
+    case invalidURL
+    case networkError(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .requestFailed(let code):
+            return "Request failed with status code \(code)"
+        case .invalidURL:
+            return "Invalid URL configuration"
+        case .networkError(let error):
+            return error.localizedDescription
+        }
+    }
 }

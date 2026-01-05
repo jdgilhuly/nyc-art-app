@@ -11,6 +11,7 @@ class MapViewModel: ObservableObject {
     @Published var region: MKCoordinateRegion
 
     private let supabaseService: SupabaseService
+    private var loadTask: Task<Void, Never>?
 
     // Default to NYC Manhattan
     static let defaultRegion = MKCoordinateRegion(
@@ -21,6 +22,15 @@ class MapViewModel: ObservableObject {
     init(supabaseService: SupabaseService = .shared) {
         self.supabaseService = supabaseService
         self.region = Self.defaultRegion
+    }
+
+    func scheduleLoadEvents() {
+        loadTask?.cancel()
+        loadTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000) // 300ms debounce
+            guard !Task.isCancelled else { return }
+            await loadEventsForRegion()
+        }
     }
 
     func loadEventsForRegion() async {

@@ -1,7 +1,7 @@
 """Guggenheim Museum scraper."""
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import List, Optional, Tuple
 
 from .base import BaseScraper
@@ -41,7 +41,7 @@ class GuggenheimScraper(BaseScraper):
         try:
             day = int(date_obj.get("day", 1))
             month = self.MONTH_MAP.get(date_obj.get("month"), 1)
-            year = int(date_obj.get("year", 2025))
+            year = int(date_obj.get("year", datetime.now().year))
             return date(year, month, day)
         except (ValueError, TypeError):
             return None

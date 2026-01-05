@@ -1,19 +1,32 @@
 import SwiftUI
 import MapKit
 
+struct EventAnnotation: Identifiable {
+    let id: UUID
+    let event: ArtEvent
+    let coordinate: CLLocationCoordinate2D
+}
+
 struct MapTabView: View {
     @StateObject private var viewModel = MapViewModel()
+
+    private var eventAnnotations: [EventAnnotation] {
+        viewModel.events.compactMap { event in
+            guard let coordinate = event.coordinate else { return nil }
+            return EventAnnotation(id: event.id, event: event, coordinate: coordinate)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottom) {
-                Map(coordinateRegion: $viewModel.region, annotationItems: viewModel.events.filter { $0.coordinate != nil }) { event in
-                    MapAnnotation(coordinate: event.coordinate!) {
+                Map(coordinateRegion: $viewModel.region, annotationItems: eventAnnotations) { annotation in
+                    MapAnnotation(coordinate: annotation.coordinate) {
                         EventMapPin(
-                            event: event,
-                            isSelected: viewModel.selectedEvent?.id == event.id
+                            event: annotation.event,
+                            isSelected: viewModel.selectedEvent?.id == annotation.event.id
                         ) {
-                            viewModel.selectEvent(event)
+                            viewModel.selectEvent(annotation.event)
                         }
                     }
                 }
@@ -32,9 +45,7 @@ struct MapTabView: View {
                 await viewModel.loadEventsForRegion()
             }
             .onChange(of: viewModel.region.center.latitude) { _, _ in
-                Task {
-                    await viewModel.loadEventsForRegion()
-                }
+                viewModel.scheduleLoadEvents()
             }
         }
     }

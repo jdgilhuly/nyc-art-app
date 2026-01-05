@@ -1,5 +1,4 @@
 """Whitney Museum scraper."""
-import re
 from typing import List, Tuple
 
 from .base import BaseScraper

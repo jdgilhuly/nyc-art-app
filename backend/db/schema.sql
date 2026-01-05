@@ -43,7 +43,7 @@ CREATE TABLE events (
 -- User favorites (requires Supabase Auth)
 CREATE TABLE favorites (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL, -- References auth.users in Supabase
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     event_id UUID REFERENCES events(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(user_id, event_id)
